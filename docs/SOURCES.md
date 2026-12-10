@@ -60,6 +60,11 @@ Z abstraktu nejvýš 6 tvrzení `{text, kind, quantities, method, dataset, evide
 tvrzení, jehož `evidence_span` není doslova v abstraktu, a veličiny, které ve své pasáži nejsou;
 zahozené zůstanou ve výstupu pod `dropped`. Plný text se zatím nečte (jen CC BY, plán §9).
 
+První běh (2026-12-10, Qwen3.6 na SPARKu přes broker, 236 děl z arXivu): triage 33 `update`,
+44 `new`, 159 `ignore` (~10 min); extract-v2 331 tvrzení ze 74 ze 77 děl, zahozeno 18 tvrzení
+(úsek v abstraktu není) a 29 veličin. Veličiny, které model převede z LaTeXu na Unicode (`10⁻¹⁶`),
+kód zatím nepozná a zahodí; tvrzení samo zůstane.
+
 ## Obrázky — allowlist licencí (linter L5)
 
 Hodnota `license` v `content/media/media.yaml` musí být jedna z těchto:
