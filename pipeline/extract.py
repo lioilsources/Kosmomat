@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from llm import Chat, chat_from_env, done_ids, reply_json  # noqa: E402
 from numcheck import numbers  # noqa: E402
 
-PROMPT_VERSION = "extract-v1"
+PROMPT_VERSION = "extract-v2"
 
 SYSTEM = """You extract claims from a research abstract for a popular-science encyclopedia.
 Return the abstract's main results as separate claims, at most 6, most important first.
@@ -37,7 +37,8 @@ For each claim:
 - "quantities": numbers with units and uncertainties exactly as written in the abstract, e.g. "1830 ± 40 km", "5.2σ".
 - "method": how it was obtained (instrument, technique, simulation), or "" if not stated.
 - "dataset": the data used (survey, mission, sample size), or "" if not stated.
-- "evidence_span": the shortest passage copied VERBATIM from the abstract that states the claim.
+- "evidence_span": the shortest passage copied VERBATIM from the abstract that states the claim, one
+  contiguous run of text; do not shorten it with "..." and do not expand LaTeX macros.
 
 Do not use outside knowledge. Skip background sentences that only restate earlier work.
 Reply with JSON only: {"claims": [{"text": "...", "kind": "...", "quantities": [], "method": "", "dataset": "", "evidence_span": "..."}]}"""
@@ -46,9 +47,26 @@ KINDS = ("observation", "interpretation")
 
 
 def norm(s: str) -> str:
-    """Whitespace- and dash-insensitive form used to find a span in the abstract."""
+    """Form used to find a span in the abstract: insensitive to whitespace, dashes and
+    LaTeX inline markup ($...$, \\%, braces), since models copy the rendered text."""
     s = s.replace("−", "-").replace("–", "-").replace("—", "-")
+    s = re.sub(r"\\([%&_#$])", r"\1", s)
+    s = re.sub(r"[${}]", "", s)
     return re.sub(r"\s+", " ", s).strip().lower()
+
+
+def span_in(span: str, body: str) -> bool:
+    """span occurs in the normalised body; "..." in a span marks omitted text, so its
+    fragments must occur in order."""
+    pos = 0
+    for frag in re.split(r"\s*(?:\.\.\.|…)\s*", norm(span)):
+        if not frag:
+            continue
+        i = body.find(frag, pos)
+        if i < 0:
+            return False
+        pos = i + len(frag)
+    return pos > 0
 
 
 def check_claims(raw, abstract: str) -> tuple[list, list]:
@@ -66,7 +84,7 @@ def check_claims(raw, abstract: str) -> tuple[list, list]:
         if not text or not span:
             dropped.append({"text": text, "reason": "empty text or span"})
             continue
-        if norm(span) not in body:
+        if not span_in(span, body):
             dropped.append({"text": text, "span": span, "reason": "span not verbatim in abstract"})
             continue
         kind = str(c.get("kind", "")).strip().lower()
@@ -91,7 +109,7 @@ def extract_work(work: dict, chat: Chat, model: str) -> dict:
         {"role": "user", "content": f"TITLE: {work['title']}\n\nABSTRACT:\n{work['abstract']}"},
     ])
     obj = reply_json(reply)
-    if obj is None:
+    if obj is None or "claims" not in obj:  # no object, or only a nested one of a cut-off reply
         claims, dropped = [], [{"reason": f"unparsable reply: {reply[:200]!r}"}]
     else:
         claims, dropped = check_claims(obj.get("claims"), work["abstract"])
@@ -122,7 +140,7 @@ def main() -> None:
     ap.add_argument("works")
     ap.add_argument("out", nargs="?", default="out/extract/claims.jsonl")
     a = ap.parse_args()
-    chat, model = chat_from_env("extract")
+    chat, model = chat_from_env("extract", max_tokens=4096)
     n = run(a.works, a.out, chat, model)
     print(f"{n} works extracted → {a.out}", file=sys.stderr)
 

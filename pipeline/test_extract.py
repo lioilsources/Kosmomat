@@ -34,6 +34,14 @@ class Check(unittest.TestCase):
         self.assertEqual(len(dropped), 4)
         self.assertEqual(extract.check_claims("x", ABSTRACT), ([], [{"reason": "claims is not a list"}]))
 
+    def test_span_latex_and_ellipsis(self):
+        body = extract.norm(r"We find a 98.5\% agreement; the preference increases to $4.3σ$, and it can accommodate both.")
+        self.assertTrue(extract.span_in("a 98.5% agreement", body))
+        self.assertTrue(extract.span_in("increases to 4.3σ, and it", body))
+        self.assertTrue(extract.span_in("We find ... increases to 4.3σ", body))
+        self.assertFalse(extract.span_in("increases to ... We find", body))  # fragments out of order
+        self.assertFalse(extract.span_in("...", body))
+
     def test_run(self):
         reply = json.dumps({"claims": [{"text": "The core is liquid.", "kind": "interpretation",
                                         "evidence_span": "The core is therefore liquid"}]})
@@ -43,13 +51,13 @@ class Check(unittest.TestCase):
                 f.write(json.dumps({"work": 1, "title": "Mars core", "abstract": ABSTRACT}) + "\n")
                 f.write(json.dumps({"work": 2, "title": "No abstract", "abstract": ""}) + "\n")
                 f.write(json.dumps({"work": 3, "title": "Bad", "abstract": ABSTRACT}) + "\n")
-            replies = iter([reply, "sorry, no"])
+            replies = iter([reply, '{"claims": [{"text": "cut off", "evidence_span": "The core'])
             n = extract.run(works, out, lambda msgs: next(replies), "fake", log=lambda *_: None)
             self.assertEqual(n, 2)
             with open(out) as f:
                 rows = [json.loads(l) for l in f]
             self.assertEqual(rows[0]["claims"][0]["kind"], "interpretation")
-            self.assertEqual(rows[0]["model"], "fake/extract-v1")
+            self.assertEqual(rows[0]["model"], "fake/extract-v2")
             self.assertEqual(rows[1]["claims"], [])
             self.assertIn("unparsable", rows[1]["dropped"][0]["reason"])
             # resume: nothing left to do

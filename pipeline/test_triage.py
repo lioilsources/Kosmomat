@@ -20,6 +20,11 @@ class ReplyJSON(unittest.TestCase):
         self.assertEqual(reply_json('I would say {"a": {"b": 1}} done'), {"a": {"b": 1}})
         self.assertIsNone(reply_json("no json here"))
 
+    def test_latex_in_strings(self):
+        # What a model writes: LaTeX backslashes unescaped next to real JSON escapes.
+        reply = r'{"text": "\log M, H1$\times$L1, \underline{a}, \nu, \"q\", a\\b, \u00e9"}'
+        self.assertEqual(reply_json(reply)["text"], r'\log M, H1$\times$L1, \underline{a}, \nu, "q", a\b, é')
+
 
 class Triage(unittest.TestCase):
     def test_parse(self):

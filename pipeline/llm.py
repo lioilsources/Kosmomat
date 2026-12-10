@@ -44,16 +44,29 @@ def http_chat(base_url: str, model: str, api_key: str = "", timeout: float = 180
     return chat
 
 
-def chat_from_env(purpose: str) -> tuple[Chat, str]:
+def chat_from_env(purpose: str, max_tokens: int = 0) -> tuple[Chat, str]:
+    """max_tokens: set it for long replies — a gateway default can cut the JSON off."""
     base, model = os.environ.get("LLM_BASE_URL"), os.environ.get("LLM_MODEL")
     if not base or not model:
         sys.exit(f"{purpose}: set LLM_BASE_URL and LLM_MODEL (SPARK via sparkctl, or the L40S window)")
-    return http_chat(base, model, os.environ.get("LLM_API_KEY", "")), model
+    return http_chat(base, model, os.environ.get("LLM_API_KEY", ""), max_tokens=max_tokens), model
+
+
+def latex_safe(text: str) -> str:
+    """Escape backslashes that are not JSON escapes we expect from a model.
+
+    Models copy LaTeX from abstracts into JSON strings unescaped: "\\log" is invalid JSON,
+    and "\\times" or "\\nu" would even parse, silently, as a tab or newline. Only \\\\, \\",
+    \\/ and \\uXXXX are kept; every other backslash is taken literally."""
+    def fix(m: re.Match) -> str:
+        e = m.group(1)
+        return m.group(0) if e in ('\\', '"', '/') or len(e) == 5 else "\\\\" + e
+    return re.sub(r'\\(\\|"|/|u[0-9a-fA-F]{4}|.)', fix, text, flags=re.S)
 
 
 def reply_json(text: str) -> dict | None:
     """The last JSON object in a model reply (after any reasoning), or None."""
-    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    text = latex_safe(re.sub(r"<think>.*?</think>", "", text, flags=re.S))
     dec, found, i = json.JSONDecoder(), None, text.find("{")
     while i != -1:
         try:
