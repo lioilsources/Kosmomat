@@ -5,6 +5,9 @@
 //	harvester crossref -issn 0004-637X,… [-from D] [-until D]
 //	harvester scix     [-from D] [-until D]          (needs ADS_API_TOKEN)
 //	harvester stats
+//	harvester triage-export [-limit N] [-model M]   → out/triage/{works.jsonl,nodes.json}
+//	harvester triage-import [-in out/triage/candidates.jsonl]
+//	harvester candidates [-kind update|new|ignore] [-json]
 //
 // Dates are YYYY-MM-DD and default to yesterday (UTC). Harvested records go
 // to the SQLite file given by -db (default out/harvest.sqlite).
@@ -43,6 +46,12 @@ func main() {
 		err = harvestCmd(ctx, cmd, args)
 	case "stats":
 		err = stats(args)
+	case "triage-export":
+		err = triageExport(args)
+	case "triage-import":
+		err = triageImport(args)
+	case "candidates":
+		err = candidates(args)
 	default:
 		usage()
 	}
@@ -53,7 +62,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: harvester verify|arxiv|crossref|scix|stats [flags]")
+	fmt.Fprintln(os.Stderr, "usage: harvester verify|arxiv|crossref|scix|stats|triage-export|triage-import|candidates [flags]")
 	os.Exit(2)
 }
 

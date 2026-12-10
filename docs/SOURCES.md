@@ -34,6 +34,21 @@ podle `Retry-After`. SciX jen s `ADS_API_TOKEN`.
 zapíše jen při plné shodě. U kolaborací se autor neporovnává (zdroje uvádějí buď kolaboraci, nebo
 abecedně prvního člena) a výpis to uvede. Retrakce a neshody jen hlásí.
 
+### Triage (plán §9, krok 2)
+
+```
+go run ./cmd/harvester triage-export            # → out/triage/works.jsonl + nodes.json (katalog karet, en)
+LLM_BASE_URL=… LLM_MODEL=… python3 pipeline/triage.py   # → out/triage/candidates.jsonl (navazuje)
+go run ./cmd/harvester triage-import            # ověří id karet a uloží do tabulky candidates
+go run ./cmd/harvester candidates [-kind update]
+```
+
+Model u každého díla s abstraktem rozhodne `update` (týká se existující karty), `new` (patří do
+KosmoMatu, ale karta chybí) nebo `ignore`. Prompt preferuje záchyt: `update` i `new` projde člověk,
+`ignore` už nikdo. Neznámé id karet se zahodí; `update` bez platné karty a nečitelná odpověď
+skončí jako `new`, aby je někdo viděl. Verdikty jsou klíčované dílem a verzí promptu
+(`model/triage-v1`), nový prompt tedy může projít stejná díla znovu.
+
 ## Obrázky — allowlist licencí (linter L5)
 
 Hodnota `license` v `content/media/media.yaml` musí být jedna z těchto:

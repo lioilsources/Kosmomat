@@ -6,10 +6,7 @@ Output: JSONL for `kosmoeval score` — {"id", "verdict": yes|partial|no, "numbe
 The model judges support only; numbers are checked in code (numcheck.py), and a
 "yes" with a failed number check is downgraded to "partial".
 
-Model endpoint: any OpenAI-compatible chat API (LiteLLM on SPARK via the broker):
-  LLM_BASE_URL  e.g. http://<gateway>/v1   (no default: hosts live in config, not code)
-  LLM_MODEL     model name as the gateway lists it
-  LLM_API_KEY   optional bearer token
+Model endpoint: LLM_BASE_URL, LLM_MODEL, LLM_API_KEY (see llm.py).
 
   python3 pipeline/verify.py out/eval/items.jsonl out/eval/verdicts.jsonl
 """
@@ -17,14 +14,10 @@ Model endpoint: any OpenAI-compatible chat API (LiteLLM on SPARK via the broker)
 import argparse
 import json
 import os
-import re
 import sys
-import time
-import urllib.error
-import urllib.request
-from typing import Callable
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from llm import Chat, chat_from_env, done_ids, reply_json  # noqa: E402
 from numcheck import numbers_agree  # noqa: E402
 
 PROMPT_VERSION = "verify-v1"
@@ -53,41 +46,12 @@ def user_message(item: dict) -> str:
 
 def parse_reply(text: str) -> tuple[str, str]:
     """Extract verdict and reason from a model reply; anything unparsable is "no"."""
-    m = re.search(r"\{.*\}", text, re.S)
-    if m:
-        try:
-            obj = json.loads(m.group(0))
-            v = str(obj.get("verdict", "")).strip().lower()
-            if v in VERDICTS:
-                return v, str(obj.get("reason", ""))
-        except json.JSONDecodeError:
-            pass
+    obj = reply_json(text)
+    if obj is not None:
+        v = str(obj.get("verdict", "")).strip().lower()
+        if v in VERDICTS:
+            return v, str(obj.get("reason", ""))
     return "no", f"unparsable reply: {text[:200]!r}"
-
-
-Chat = Callable[[list[dict]], str]
-
-
-def http_chat(base_url: str, model: str, api_key: str = "", timeout: float = 120, retries: int = 3) -> Chat:
-    url = base_url.rstrip("/") + "/chat/completions"
-
-    def chat(messages: list[dict]) -> str:
-        body = json.dumps({"model": model, "messages": messages, "temperature": 0}).encode()
-        headers = {"Content-Type": "application/json"}
-        if api_key:
-            headers["Authorization"] = f"Bearer {api_key}"
-        last = None
-        for attempt in range(retries + 1):
-            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-            try:
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
-                    return json.load(resp)["choices"][0]["message"]["content"]
-            except (urllib.error.URLError, TimeoutError, KeyError) as e:
-                last = e
-                time.sleep(min(5 * 2**attempt, 60))
-        raise RuntimeError(f"chat failed after {retries + 1} attempts: {last}")
-
-    return chat
 
 
 def verify_item(item: dict, chat: Chat, model: str) -> dict:
@@ -105,10 +69,7 @@ def verify_item(item: dict, chat: Chat, model: str) -> dict:
 
 
 def run(items_path: str, out_path: str, chat: Chat, model: str, log=print) -> int:
-    done = set()
-    if os.path.exists(out_path):  # resume: skip ids already judged
-        with open(out_path) as f:
-            done = {json.loads(line)["id"] for line in f if line.strip()}
+    done = done_ids(out_path, "id")  # resume: skip ids already judged
     n = 0
     with open(items_path) as f, open(out_path, "a") as out:
         for line in f:
@@ -130,10 +91,8 @@ def main() -> None:
     ap.add_argument("items", nargs="?", default="out/eval/items.jsonl")
     ap.add_argument("out", nargs="?", default="out/eval/verdicts.jsonl")
     a = ap.parse_args()
-    base, model = os.environ.get("LLM_BASE_URL"), os.environ.get("LLM_MODEL")
-    if not base or not model:
-        sys.exit("set LLM_BASE_URL and LLM_MODEL (LiteLLM on SPARK, leased via sparkctl)")
-    n = run(a.items, a.out, http_chat(base, model, os.environ.get("LLM_API_KEY", "")), model)
+    chat, model = chat_from_env("verify")
+    n = run(a.items, a.out, chat, model)
     print(f"{n} items judged → {a.out}", file=sys.stderr)
 
 

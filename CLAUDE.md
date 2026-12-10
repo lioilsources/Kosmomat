@@ -24,10 +24,10 @@ Po změně `content/` vždy přestavět pack s `-app`; CI kontroluje, že přiba
 - `internal/lint` — pravidla L1–L11 (+ S strukturální, V ověření)
 - `internal/pack` — SQLite pack (`schema.sql`, FTS5), manifest, web export
 - `app/` — Flutter čtečka (Riverpod, go_router, sqlite3 s FTS5); pack v `app/assets/pack/`, texty UI v ARB (cs, en)
-- `cmd/harvester` + `internal/harvest` — arXiv/Crossref/SciX → `out/harvest.sqlite` (works_raw); `verify` kontroluje `content/works`
+- `cmd/harvester` + `internal/harvest` — arXiv/Crossref/SciX → `out/harvest.sqlite` (works_raw, candidates); `verify` kontroluje `content/works`; `triage-export`/`triage-import` pro triage
 - `cmd/kosmoeval` + `internal/evalset` — evaluační sada M2 (`eval/`), nastražené chyby, skóre brány; postup `docs/EVAL.md`
-- `pipeline/` — LLM kroky v Pythonu (jen stdlib); `verify.py` + `numcheck.py` (zrcadlo Go, sdílené vektory `internal/evalset/testdata/numbers.json`)
-- Plánované: `cmd/reviewd`, triage/extract/draft v `pipeline/`, `review/` Svelte, `web/` Astro
+- `pipeline/` — LLM kroky v Pythonu (jen stdlib); `llm.py` klient, `triage.py`, `verify.py` + `numcheck.py` (zrcadlo Go, sdílené vektory `internal/evalset/testdata/numbers.json`)
+- Plánované: `cmd/reviewd`, extract/draft v `pipeline/`, `review/` Svelte, `web/` Astro
 
 ## Invarianty
 - Žádné věcné tvrzení bez zdroje s lokátorem. Nevymýšlet; nejistotu zapsat do `todo_verify`.

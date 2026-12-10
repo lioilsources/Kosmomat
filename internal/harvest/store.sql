@@ -29,3 +29,15 @@ CREATE TABLE IF NOT EXISTS harvest_runs (
   inserted INTEGER NOT NULL DEFAULT 0,
   error    TEXT NOT NULL DEFAULT ''
 );
+
+-- candidates: triage output (plan §9 step 2), one row per work and prompt version.
+CREATE TABLE IF NOT EXISTS candidates (
+  id       INTEGER PRIMARY KEY,
+  work_id  INTEGER NOT NULL REFERENCES works_raw(id),
+  kind     TEXT NOT NULL CHECK (kind IN ('update', 'new', 'ignore')),
+  node_ids TEXT NOT NULL DEFAULT '[]', -- JSON array of node ids
+  reason   TEXT NOT NULL DEFAULT '',
+  model    TEXT NOT NULL,             -- "<model>/<prompt version>"
+  created  TEXT NOT NULL,
+  UNIQUE (work_id, model)
+);
