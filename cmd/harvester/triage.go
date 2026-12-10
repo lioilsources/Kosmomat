@@ -127,6 +127,7 @@ func candidates(args []string) error {
 	db := fs.String("db", filepath.Join("out", "harvest.sqlite"), "SQLite database")
 	kind := fs.String("kind", "", "only update|new|ignore")
 	asJSON := fs.Bool("json", false, "print JSON")
+	works := fs.String("works", "", "write the works of the listed update/new candidates as JSONL here (input for pipeline/extract.py)")
 	fs.Parse(args)
 	st, err := harvest.OpenStore(*db)
 	if err != nil {
@@ -136,6 +137,9 @@ func candidates(args []string) error {
 	rows, err := st.Candidates(*kind)
 	if err != nil {
 		return err
+	}
+	if *works != "" {
+		return writeCandidateWorks(st, rows, *works)
 	}
 	if *asJSON {
 		b, _ := json.MarshalIndent(rows, "", "  ")
@@ -155,5 +159,38 @@ func candidates(args []string) error {
 		fmt.Printf("%-6s %-16s %v %s\n       %s\n", r.Kind, id, r.NodeIDs, r.Title, r.Reason)
 	}
 	fmt.Printf("\n%d candidates: %d update, %d new, %d ignore\n", len(rows), n["update"], n["new"], n["ignore"])
+	return nil
+}
+
+func writeCandidateWorks(st *harvest.Store, rows []harvest.CandidateRow, path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	enc := json.NewEncoder(f)
+	seen, n := map[int64]bool{}, 0
+	for _, r := range rows {
+		if r.Kind == "ignore" || seen[r.Work] {
+			continue
+		}
+		seen[r.Work] = true
+		w, err := st.Work(r.Work)
+		if err != nil {
+			f.Close()
+			return err
+		}
+		if err := enc.Encode(w); err != nil {
+			f.Close()
+			return err
+		}
+		n++
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	slog.Info("candidate works", "works", n, "file", path)
 	return nil
 }

@@ -49,6 +49,17 @@ KosmoMatu, ale karta chybí) nebo `ignore`. Prompt preferuje záchyt: `update` i
 skončí jako `new`, aby je někdo viděl. Verdikty jsou klíčované dílem a verzí promptu
 (`model/triage-v1`), nový prompt tedy může projít stejná díla znovu.
 
+### Extract (plán §9, krok 3)
+
+```
+go run ./cmd/harvester candidates -works out/extract/works.jsonl   # díla update/new kandidátů
+LLM_BASE_URL=… LLM_MODEL=… python3 pipeline/extract.py out/extract/works.jsonl   # → out/extract/claims.jsonl
+```
+
+Z abstraktu nejvýš 6 tvrzení `{text, kind, quantities, method, dataset, evidence_span}`. Kód zahodí
+tvrzení, jehož `evidence_span` není doslova v abstraktu, a veličiny, které ve své pasáži nejsou;
+zahozené zůstanou ve výstupu pod `dropped`. Plný text se zatím nečte (jen CC BY, plán §9).
+
 ## Obrázky — allowlist licencí (linter L5)
 
 Hodnota `license` v `content/media/media.yaml` musí být jedna z těchto:

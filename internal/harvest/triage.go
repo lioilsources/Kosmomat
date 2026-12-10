@@ -146,3 +146,16 @@ func (s *Store) Candidates(kind string) ([]CandidateRow, error) {
 	}
 	return out, rows.Err()
 }
+
+// Work returns one works_raw row in the triage shape.
+func (s *Store) Work(id int64) (TriageWork, error) {
+	var w TriageWork
+	var cats string
+	err := s.db.QueryRow(`SELECT id, COALESCE(doi,''), COALESCE(arxiv,''), title, year, categories, abstract
+		FROM works_raw WHERE id = ?`, id).Scan(&w.Work, &w.DOI, &w.Arxiv, &w.Title, &w.Year, &cats, &w.Abstract)
+	if err != nil {
+		return w, fmt.Errorf("work %d: %w", id, err)
+	}
+	w.Categories = strings.Fields(cats)
+	return w, nil
+}

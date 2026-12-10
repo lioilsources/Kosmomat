@@ -7,7 +7,7 @@
 //	harvester stats
 //	harvester triage-export [-limit N] [-model M]   → out/triage/{works.jsonl,nodes.json}
 //	harvester triage-import [-in out/triage/candidates.jsonl]
-//	harvester candidates [-kind update|new|ignore] [-json]
+//	harvester candidates [-kind update|new|ignore] [-json] [-works out/extract/works.jsonl]
 //
 // Dates are YYYY-MM-DD and default to yesterday (UTC). Harvested records go
 // to the SQLite file given by -db (default out/harvest.sqlite).
